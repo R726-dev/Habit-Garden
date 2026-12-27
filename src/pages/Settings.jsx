@@ -1,14 +1,22 @@
 import React,{useEffect} from 'react'
 import api from '../services/api'
 import useHabits from '../hooks/useHabits'
-
+import {useAuth} from '../context/AuthContext'
 function Settings() {
   const {settings, setSettings} = useHabits()
+  const{user}=useAuth()
 useEffect(()=>{
   const fetchSettings=async()=>{
     try{
       const response=await api.get('/settings')
-      setSettings(response.data)
+      const savedSettings=response.data
+      setSettings({
+        ...savedSettings,
+        displayName:
+        !savedSettings.displayName||savedSettings.displayName==='Gardener'
+        ?user?.name||'Gardener':
+        savedSettings.displayName
+      })
     }
     catch(error){
       console.error('Error fetching settings:',error)

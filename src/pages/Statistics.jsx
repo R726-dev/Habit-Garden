@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from 'react'
 import useHabits from '../hooks/useHabits'
 import api from '../services/api'
+import{useAuth} from '../context/AuthContext'
 
 import {
   BarChart,
@@ -17,14 +18,25 @@ function Statistics() {
   const { habits, isLoading, settings } = useHabits()
 
   const [sessions, setSessions] = useState([])
+  const{token}=useAuth()
   const [sessionsLoading, setSessionsLoading] = useState(true)
 
   // Fetch Sessions
   useEffect(() => {
+    let cancelled=false
     const fetchSessions = async () => {
+      if(!token){
+        setSessions([])
+        setSessionsLoading(false)
+        return
+      }
+      setSessions([])
+      setSessionsLoading(true)
       try {
         const response = await api.get('/sessions')
+        if(!cancelled){
         setSessions(response.data)
+        }
       } catch (error) {
         console.error('Error fetching sessions:', error)
       } finally {
@@ -33,7 +45,10 @@ function Statistics() {
     }
 
     fetchSessions()
-  }, [])
+    return()=>{
+      cancelled=true
+    }
+  }, [token])
 
   // Today's Date
   const today = new Date().toDateString()

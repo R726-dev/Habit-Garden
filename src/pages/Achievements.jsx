@@ -1,6 +1,9 @@
 
 import React, { useEffect, useState } from 'react'
 import useHabits from '../hooks/useHabits'
+import api from '../services/api'
+import { useAuth } from '../context/AuthContext'
+
 import {
   Sprout,
   Trophy,
@@ -8,10 +11,10 @@ import {
   Award,
   Lock
 } from 'lucide-react'
-import api from '../services/api'
 
 function Achievements() {
   const { habits, isLoading } = useHabits()
+  const { token } = useAuth()
 
   const [sessions, setSessions] = useState([])
   const [savedAchievements, setSavedAchievements] = useState([])
@@ -21,35 +24,79 @@ function Achievements() {
 
   // Fetch sessions
   useEffect(() => {
+    let cancelled = false
+
     const fetchSessions = async () => {
+      if (!token) {
+        setSessions([])
+        setIsSessionsLoading(false)
+        return
+      }
+
+      setSessions([])
+      setIsSessionsLoading(true)
+
       try {
         const response = await api.get('/sessions')
-        setSessions(response.data)
+
+        if (!cancelled) {
+          setSessions(response.data)
+        }
       } catch (error) {
-        console.error('Error fetching sessions:', error)
+        if (!cancelled) {
+          console.error('Error fetching sessions:', error)
+        }
       } finally {
-        setIsSessionsLoading(false)
+        if (!cancelled) {
+          setIsSessionsLoading(false)
+        }
       }
     }
 
     fetchSessions()
-  }, [])
+
+    return () => {
+      cancelled = true
+    }
+  }, [token])
 
   // Fetch saved achievements
   useEffect(() => {
+    let cancelled = false
+
     const fetchSavedAchievements = async () => {
+      if (!token) {
+        setSavedAchievements([])
+        setIsSavedLoading(false)
+        return
+      }
+
+      setSavedAchievements([])
+      setIsSavedLoading(true)
+
       try {
         const response = await api.get('/achievements')
-        setSavedAchievements(response.data)
+
+        if (!cancelled) {
+          setSavedAchievements(response.data)
+        }
       } catch (error) {
-        console.error('Error fetching achievements:', error)
+        if (!cancelled) {
+          console.error('Error fetching achievements:', error)
+        }
       } finally {
-        setIsSavedLoading(false)
+        if (!cancelled) {
+          setIsSavedLoading(false)
+        }
       }
     }
 
     fetchSavedAchievements()
-  }, [])
+
+    return () => {
+      cancelled = true
+    }
+  }, [token])
 
   // Calculate successful habit-days
   const habitDayCompletions = {}
@@ -139,27 +186,30 @@ function Achievements() {
     (achievement) => achievement.unlocked
   )
 
-  // Save newly unlocked achievements
+  // Achievement key
   const unlockedAchievementKey = unlockedAchievements
     .map((achievement) => achievement.title)
     .join('|')
 
+  // Save newly unlocked achievements
   useEffect(() => {
-    const saveUnlockedAchievements = async () => {
-      if (
-        isLoading ||
-        isSessionsLoading ||
-        isSavedLoading
-      ) {
-        return
-      }
+    if (
+      isLoading ||
+      isSessionsLoading ||
+      isSavedLoading ||
+      !token
+    ) {
+      return
+    }
 
+    let cancelled = false
+
+    const saveUnlockedAchievements = async () => {
       try {
         const updatedAchievements = [...savedAchievements]
+        let hasChanges = false
 
         for (const achievement of unlockedAchievements) {
-          let hasChanges=false
-          for(const achievement of unlockedAchievements){
           const alreadySaved = updatedAchievements.some(
             (item) => item.title === achievement.title
           )
@@ -171,26 +221,35 @@ function Achievements() {
               unlockedAt: new Date().toISOString()
             })
 
+            if (cancelled) return
+
             updatedAchievements.push(response.data)
+            hasChanges = true
           }
         }
-        // Update state only when new achievement is saved
-        if(hasChanges){
-          setSavedAchievements(updatedAchievements)}
+
+        if (hasChanges && !cancelled) {
+          setSavedAchievements(updatedAchievements)
         }
-}catch(error){
-  console.error('Error saving achievements:',error)
-}
+      } catch (error) {
+        if (!cancelled) {
+          console.error('Error saving achievements:', error)
+        }
+      }
     }
 
-
     saveUnlockedAchievements()
+
+    return () => {
+      cancelled = true
+    }
   }, [
     isLoading,
     isSessionsLoading,
     isSavedLoading,
     unlockedAchievementKey,
-    savedAchievements
+    savedAchievements,
+    token
   ])
 
   const achievementIcons = [

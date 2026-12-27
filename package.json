@@ -10,8 +10,8 @@
     "preview": "vite preview",
     "server": "json-server ./db.json --port 3000",
     "start": "concurrently \"npm run dev\" \"npm run server\"",
-    "predeploy":"npm run build ",
-    "deploy":"gh-pages -d dist"
+    "predeploy": "npm run build ",
+    "deploy": "gh-pages -d dist"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",
@@ -19,6 +19,7 @@
     "date-fns": "^4.4.0",
     "lucide-react": "^1.77.0",
     "motion": "^14.14.0",
+    "openai": "^7.82.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-hook-form": "^7.92.0",

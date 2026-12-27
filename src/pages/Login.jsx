@@ -1,13 +1,33 @@
 
-import React from 'react'
+import React, { useState } from 'react'
 import { Sprout } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
 
 function Login() {
   const navigate = useNavigate()
+  const { login } = useAuth()
 
-  const handleLogin = () => {
-    navigate('/')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [isLoading, setIsLoading] = useState(false)
+
+  const handleLogin = async () => {
+    try {
+      setError('')
+      setIsLoading(true)
+
+      await login(email, password)
+
+      navigate('/')
+    } catch (error) {
+      setError(
+        error.response?.data?.message || 'Login failed. Please try again.'
+      )
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   return (
@@ -37,6 +57,8 @@ function Login() {
           <input
             type='email'
             placeholder='Enter your email'
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
             required
             className='mb-4 w-full rounded-lg border border-gray-200 px-4 py-3 outline-none focus:border-green-500'
           />
@@ -48,17 +70,35 @@ function Login() {
           <input
             type='password'
             placeholder='Enter your password'
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
             required
             className='mb-6 w-full rounded-lg border border-gray-200 px-4 py-3 outline-none focus:border-green-500'
           />
 
+          {error && (
+            <p className='mb-4 text-sm text-red-600'>
+              {error}
+            </p>
+          )}
+
           <button
             type='submit'
+            disabled={isLoading}
             className='w-full rounded-lg bg-green-700 py-3 font-semibold text-white transition hover:bg-green-800'
           >
-            Login
+            {isLoading ? 'Logging in...' : 'Login'}
           </button>
         </form>
+        <p className='mt-5 text-center text-sm text-gray-500'>
+          Don't have an account?{' '}
+          <Link
+            to='/register'
+            className='font-semibold text-green-700 hover:text-green-800'
+          >
+            Register
+          </Link>
+        </p>
 
       </div>
     </div>

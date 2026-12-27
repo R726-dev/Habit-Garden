@@ -2,6 +2,7 @@
 import React, { useState } from 'react'
 import useHabits from '../hooks/useHabits'
 import api from '../services/api'
+import { useAuth } from '../context/AuthContext'
 
 function HabitForm({
   categories = [],
@@ -9,26 +10,33 @@ function HabitForm({
   isAddingCategory
 }) {
   const { setHabits } = useHabits()
+  const { isLoggedIn } = useAuth()
 
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [category, setCategory] = useState('')
-  const[dailyTarget,setDailyTarget]=useState(1)
+  const [dailyTarget, setDailyTarget] = useState(1)
+
   // New category states
   const [showCategoryInput, setShowCategoryInput] = useState(false)
   const [newCategory, setNewCategory] = useState('')
 
-  
   // Add Habit
   const handleSubmit = async (e) => {
     e.preventDefault()
+
+    if (!isLoggedIn) {
+      alert('Please login first to create a habit')
+      return
+    }
+
     if (
-  !Number.isInteger(Number(dailyTarget)) ||
-  Number(dailyTarget) < 1
-) {
-  alert('Please enter a valid session target')
-  return
-}
+      !Number.isInteger(Number(dailyTarget)) ||
+      Number(dailyTarget) < 1
+    ) {
+      alert('Please enter a valid session target')
+      return
+    }
 
     if (!name.trim() || !category) {
       alert('Please enter habit name and select a category')
@@ -39,7 +47,7 @@ function HabitForm({
       name: name.trim(),
       description,
       category,
-      dailyTarget:Number(dailyTarget),
+      dailyTarget: Number(dailyTarget),
       completed: false,
     }
 
@@ -51,10 +59,24 @@ function HabitForm({
         response.data,
       ])
 
+      // Create automatic notification
+      try {
+        await api.post('/notifications', {
+          title: 'New Habit Added',
+          message: `Your new habit "${name.trim()}" has been added successfully.`,
+          type: 'habit'
+        })
+      } catch (notificationError) {
+        console.error(
+          'Error creating habit notification:',
+          notificationError
+        )
+      }
+
       setName('')
       setDescription('')
       setCategory('')
-      setTarget(4)
+      setDailyTarget(1)
 
       console.log('Habit added successfully')
     } catch (error) {
@@ -137,7 +159,6 @@ function HabitForm({
             ))}
           </select>
 
-
           {/* Add New Category Button */}
           <button
             type='button'
@@ -175,25 +196,26 @@ function HabitForm({
             </div>
           )}
         </div>
+
         {/* Daily Session Target */}
-<div className='mb-4'>
-  <label className='mb-2 block font-medium'>
-    Daily Session Target
-  </label>
+        <div className='mb-4'>
+          <label className='mb-2 block font-medium'>
+            Daily Session Target
+          </label>
 
-  <input
-    type='number'
-    min='2'
-    value={dailyTarget}
-    onChange={(e) => setDailyTarget(e.target.value)}
-    className='w-full rounded-lg border border-gray-300 p-3 outline-none focus:border-green-600'
-    placeholder='Enter daily target'
-  />
+          <input
+            type='number'
+            min='2'
+            value={dailyTarget}
+            onChange={(e) => setDailyTarget(e.target.value)}
+            className='w-full rounded-lg border border-gray-300 p-3 outline-none focus:border-green-600'
+            placeholder='Enter daily target'
+          />
 
-  <p className='mt-1 text-sm text-gray-500'>
-    How many sessions do you want to complete daily?
-  </p>
-</div>
+          <p className='mt-1 text-sm text-gray-500'>
+            How many sessions do you want to complete daily?
+          </p>
+        </div>
 
         {/* Add Habit Button */}
         <button

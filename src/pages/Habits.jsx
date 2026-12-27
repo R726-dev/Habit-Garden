@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react'
 import HabitForm from '../components/HabitForm'
 import useHabits from '../hooks/useHabits'
 import api from '../services/api'
+import { useAuth } from '../context/AuthContext'
 
 import {
   Search,
@@ -16,7 +17,8 @@ import {
   LoaderCircle,
   ListFilter,
   CheckCircle,
-  ArrowDownAZ
+  ArrowDownAZ,
+  BookOpen
 } from 'lucide-react'
 
 import { motion, AnimatePresence } from 'framer-motion'
@@ -24,12 +26,16 @@ import { useSearchParams } from 'react-router-dom'
 
 function Habits() {
   const { habits, setHabits, isLoading, settings } = useHabits()
+  const { token } = useAuth()
 
   const [searchParams] = useSearchParams()
 
   const [search, setSearch] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('')
   const [editingHabit, setEditingHabit] = useState(null)
+  const [selectedHabit, setSelectedHabit] = useState(null)
+
+  const [isCompletingGeneratedSession, setIsCompletingGeneratedSession] = useState(null)
 
   const [isSaving, setIsSaving] = useState(false)
   const [isSavingSession, setIsSavingSession] = useState(null)
@@ -70,16 +76,21 @@ function Habits() {
   // Fetch Categories
   useEffect(() => {
     const fetchCategories = async () => {
+      if (!token) {
+        setCategories([])
+        return
+      }
+
       try {
         const response = await api.get('/categories')
         setCategories(response.data)
       } catch (error) {
-        console.error('Failed to fetch categories:', error)
+        console.log('Failed to fetch categories:', error)
       }
     }
 
     fetchCategories()
-  }, [])
+  }, [token])
 
   // Fetch Sessions
   useEffect(() => {
@@ -143,7 +154,7 @@ function Habits() {
 
     return sessions.filter((session) => {
       return (
-        session.habitId === habitId &&
+        String(session.habitId?._id || session.habitId) === String(habitId) &&
         new Date(session.completedAt).toDateString() === today
       )
     }).length
@@ -153,7 +164,9 @@ function Habits() {
   const getHabitProgress = (habit) => {
     const dailyTarget = Number(habit.dailyTarget) || 4
 
-    const completedSessions = getTodaySessionCount(habit.id)
+    const completedSessions = getTodaySessionCount(
+      habit.id || habit._id
+    )
 
     return Math.min(
       100,
@@ -169,7 +182,9 @@ function Habits() {
       setIsSavingSession(habitId)
       setErrorMessage('')
 
-      const habit = habits.find((item) => item.id === habitId)
+      const habit = habits.find(
+        (item) => String(item.id || item._id) === String(habitId)
+      )
 
       if (!habit) return
 
@@ -180,7 +195,7 @@ function Habits() {
       // Get Today's Sessions
       const todaySessions = sessions.filter((session) => {
         return (
-          session.habitId === habitId &&
+          String(session.habitId?._id || session.habitId) === String(habitId) &&
           new Date(session.completedAt).toDateString() === today
         )
       })
@@ -205,6 +220,21 @@ function Habits() {
 
       const newCount = todaySessions.length + 1
 
+      // Create automatic notification
+      try {
+        await api.post('/notifications', {
+          title: newCount >= dailyTarget
+            ? 'Daily Target Completed!'
+            : 'Habit Session Completed',
+          message: newCount >= dailyTarget
+            ? `Congratulations! You completed your daily target for ${habit.name}.`
+            : `You completed a session for ${habit.name}. Keep going!`,
+          type: newCount >= dailyTarget ? 'target' : 'session'
+        })
+      } catch (notificationError) {
+        console.error('Error creating notification:', notificationError)
+      }
+
       // Automatically Complete Habit
       if (newCount >= dailyTarget) {
         const completedAt = new Date().toISOString()
@@ -226,7 +256,9 @@ function Habits() {
 
         setHabits((previousHabits) =>
           previousHabits.map((item) =>
-            item.id === habitId ? habitResponse.data : item
+            String(item.id || item._id) === String(habitId)
+              ? habitResponse.data
+              : item
           )
         )
 
@@ -246,11 +278,65 @@ function Habits() {
       console.error('Error completing session:', error)
 
       setErrorMessage(
+        error.response?.data?.message ||
         'Unable to save session. Please try again!'
       )
 
     } finally {
       setIsSavingSession(null)
+    }
+  }
+
+  // Complete One AI-Generated Session
+  const handleCompleteGeneratedSession = async (habitId, sessionId) => {
+    if (isCompletingGeneratedSession !== null) return
+
+    try {
+      setIsCompletingGeneratedSession(sessionId)
+      setErrorMessage('')
+
+      // Complete generated session in backend
+      const response = await api.patch(
+        `/habits/${habitId}/sessions/${sessionId}`
+      )
+
+      const updatedHabit = response.data.habit
+
+      // Update habit in main habits list
+      setHabits((previousHabits) =>
+        previousHabits.map((item) =>
+          String(item.id || item._id) === String(habitId)
+            ? updatedHabit
+            : item
+        )
+      )
+
+      // Update full-screen sessions view
+      setSelectedHabit(updatedHabit)
+
+      // IMPORTANT:
+      // Fetch updated daily sessions from backend.
+      // This updates the progress bar automatically.
+      const sessionsResponse = await api.get('/sessions')
+
+      setSessions(sessionsResponse.data)
+
+      setSuccessMessage(
+        response.data.message === 'Session already completed'
+          ? 'This session is already completed!'
+          : 'Generated session completed successfully!'
+      )
+
+    } catch (error) {
+      console.error('Error completing generated session:', error)
+
+      setErrorMessage(
+        error.response?.data?.message ||
+        'Unable to complete this session. Please try again.'
+      )
+
+    } finally {
+      setIsCompletingGeneratedSession(null)
     }
   }
 
@@ -263,11 +349,31 @@ function Habits() {
     if (!confirmDelete) return
 
     try {
+      const habit = habits.find(
+        (item) => String(item.id || item._id) === String(id)
+      )
+
       await api.delete(`/habits/${id}`)
 
       setHabits((previousHabits) =>
-        previousHabits.filter((habit) => habit.id !== id)
+        previousHabits.filter(
+          (item) => String(item.id || item._id) !== String(id)
+        )
       )
+
+      // Create automatic deletion notification
+      try {
+        await api.post('/notifications', {
+          title: 'Habit Deleted',
+          message: `Your habit "${habit?.name || 'Habit'}" has been deleted successfully.`,
+          type: 'habit'
+        })
+      } catch (notificationError) {
+        console.error(
+          'Error creating deletion notification:',
+          notificationError
+        )
+      }
 
       setSuccessMessage('Habit deleted successfully')
 
@@ -426,14 +532,40 @@ function Habits() {
                 setIsSaving(true)
                 setErrorMessage('')
 
+                const originalHabit = habits.find(
+                  (habit) =>
+                    String(habit.id || habit._id) ===
+                    String(editingHabit.id || editingHabit._id)
+                )
+
                 const response = await api.put(
-                  `/habits/${editingHabit.id}`,
+                  `/habits/${editingHabit.id || editingHabit._id}`,
                   editingHabit
                 )
 
+                // Check whether daily target changed
+                if (
+                  Number(originalHabit?.dailyTarget) !==
+                  Number(editingHabit.dailyTarget)
+                ) {
+                  try {
+                    await api.post('/notifications', {
+                      title: 'Daily Target Updated',
+                      message: `Your daily target for "${editingHabit.name}" has been updated to ${editingHabit.dailyTarget} sessions.`,
+                      type: 'target'
+                    })
+                  } catch (notificationError) {
+                    console.error(
+                      'Error creating target notification:',
+                      notificationError
+                    )
+                  }
+                }
+
                 setHabits((previousHabits) =>
                   previousHabits.map((habit) =>
-                    habit.id === editingHabit.id
+                    String(habit.id || habit._id) ===
+                    String(editingHabit.id || editingHabit._id)
                       ? response.data
                       : habit
                   )
@@ -571,7 +703,7 @@ function Habits() {
         </button>
       )}
 
-      <h2 className=' mt-8 flex items-center gap-2 text-2xl font-bold text-green-950'>
+      <h2 className='mt-8 flex items-center gap-2 text-2xl font-bold text-green-950'>
         <Sprout size={24} />
         Your Habits
       </h2>
@@ -648,14 +780,18 @@ function Habits() {
             {sortedHabits.map((habit, index) => {
 
               const progress = getHabitProgress(habit)
-              const completedSessions = getTodaySessionCount(habit.id)
+
+              const completedSessions = getTodaySessionCount(
+                habit.id || habit._id
+              )
+
               const dailyTarget = Number(habit.dailyTarget) || 4
               const targetReached = progress >= 100
 
               return (
                 <motion.div
                   layout={settings.animations}
-                  key={habit.id}
+                  key={habit.id || habit._id}
 
                   initial={
                     settings.animations
@@ -718,6 +854,15 @@ function Habits() {
                     {habit.category}
                   </span>
 
+                  {/* View Generated Sessions */}
+                  <button
+                    onClick={() => setSelectedHabit(habit)}
+                    className='mt-4 inline-flex items-center gap-2 rounded-lg border border-green-200 bg-white px-4 py-2 text-sm font-semibold text-green-700 shadow-sm transition-all duration-200 hover:bg-green-50 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2'
+                  >
+                    <BookOpen size={17} />
+                    <span>View Sessions</span>
+                  </button>
+
                   {/* Daily Session Progress */}
                   <div className='mt-5'>
 
@@ -751,24 +896,6 @@ function Habits() {
 
                   </div>
 
-                  {/* Complete Session Button */}
-                  <button
-                    disabled={
-                      isSavingSession === habit.id ||
-                      targetReached
-                    }
-
-                    onClick={() => handleCompleteSession(habit.id)}
-
-                    className='mt-4 w-full rounded-lg bg-green-700 px-4 py-3 font-semibold text-white transition hover:bg-green-800 disabled:cursor-not-allowed disabled:bg-gray-400'
-                  >
-                    {isSavingSession === habit.id
-                      ? 'Saving Session...'
-                      : targetReached
-                      ? 'Daily Target Reached ✓'
-                      : 'Complete Session'}
-                  </button>
-
                   {/* Automatic Completion Message */}
                   {targetReached && (
                     <div className='mt-3 rounded-lg bg-green-100 px-3 py-2 text-center font-semibold text-green-800'>
@@ -779,7 +906,7 @@ function Habits() {
 
                   {/* Delete Button */}
                   <button
-                    onClick={() => handleDelete(habit.id)}
+                    onClick={() => handleDelete(habit.id || habit._id)}
                     className={`m-2 inline-flex flex-wrap items-center justify-center gap-2 rounded-lg bg-red-300 px-4 py-2 text-red-700 hover:bg-red-200 ${
                       settings.animations
                         ? 'transition-all duration-200 hover:scale-105'
@@ -811,6 +938,181 @@ function Habits() {
 
         </div>
       )}
+
+      {/* Full-Screen Generated Sessions View */}
+      <AnimatePresence>
+        {selectedHabit && (
+          <motion.div
+            className='fixed inset-0 z-50 overflow-y-auto bg-gray-50'
+            initial={settings.animations ? { opacity: 0 } : false}
+            animate={{ opacity: 1 }}
+            exit={settings.animations ? { opacity: 0 } : {}}
+          >
+            <div className='min-h-screen px-4 py-6 sm:px-8 lg:px-12'>
+              <div className='mx-auto max-w-5xl'>
+
+                <div className='mb-6 flex items-start justify-between gap-4 rounded-xl bg-white p-5 shadow-sm sm:p-6'>
+
+                  <div>
+                    <p className='mb-2 flex items-center gap-2 text-sm font-semibold text-green-700'>
+                      <BookOpen size={18} />
+                      Generated Habit Sessions
+                    </p>
+
+                    <h2 className='text-2xl font-bold text-green-950 sm:text-3xl'>
+                      {selectedHabit.name}
+                    </h2>
+
+                    {selectedHabit.description && (
+                      <p className='mt-2 text-gray-600'>
+                        {selectedHabit.description}
+                      </p>
+                    )}
+
+                    <p className='mt-2 text-sm text-gray-500'>
+                      {selectedHabit.generatedSessions?.filter(
+                        (session) => session.isCompleted
+                      ).length || 0}
+                      {' / '}
+                      {selectedHabit.generatedSessions?.length || 0} sessions completed
+                    </p>
+                  </div>
+
+                  <button
+                    onClick={() => setSelectedHabit(null)}
+                    aria-label='Close sessions'
+                    className='inline-flex shrink-0 items-center gap-2 rounded-lg bg-gray-200 px-3 py-2 font-semibold text-gray-700 transition hover:bg-gray-300'
+                  >
+                    <X size={18} />
+                    <span className='hidden sm:inline'>Close</span>
+                  </button>
+
+                </div>
+
+                <div className='space-y-4 pb-8'>
+
+                  {selectedHabit.generatedSessions?.length > 0 ? (
+
+                    selectedHabit.generatedSessions.map((session, sessionIndex) => (
+
+                      <motion.div
+                        key={session._id || sessionIndex}
+                        layout={settings.animations}
+                        className='rounded-xl border border-green-100 bg-white p-5 shadow-sm sm:p-6'
+                      >
+
+                        <div className='flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between'>
+
+                          <div className='flex items-start gap-3'>
+
+                            <span className='flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-green-100 font-bold text-green-800'>
+                              {session.sessionNumber || sessionIndex + 1}
+                            </span>
+
+                            <div>
+
+                              <h3 className='text-lg font-bold text-green-950'>
+                                {session.title}
+                              </h3>
+
+                              <span
+                                className={`mt-2 inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${
+                                  session.isCompleted
+                                    ? 'bg-green-100 text-green-800'
+                                    : 'bg-gray-100 text-gray-600'
+                                }`}
+                              >
+                                {session.isCompleted ? (
+                                  <>
+                                    <CheckCircle size={14} />
+                                    Completed
+                                  </>
+                                ) : (
+                                  'Pending'
+                                )}
+                              </span>
+
+                            </div>
+
+                          </div>
+
+                          <button
+                            disabled={
+                              session.isCompleted ||
+                              isCompletingGeneratedSession !== null
+                            }
+
+                            onClick={() =>
+                              handleCompleteGeneratedSession(
+                                selectedHabit.id || selectedHabit._id,
+                                session._id
+                              )
+                            }
+
+                            className='inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-green-700 px-4 py-2.5 font-semibold text-white transition hover:bg-green-800 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-600'
+                          >
+                            {isCompletingGeneratedSession === session._id ? (
+                              <>
+                                <LoaderCircle size={17} className='animate-spin' />
+                                Saving...
+                              </>
+                            ) : session.isCompleted ? (
+                              <>
+                                <Check size={17} />
+                                Completed
+                              </>
+                            ) : (
+                              'Complete Session'
+                            )}
+                          </button>
+
+                        </div>
+
+                        {session.description && (
+                          <p className='mt-4 leading-relaxed text-gray-600'>
+                            {session.description}
+                          </p>
+                        )}
+
+                        {session.instructions && (
+                          <div className='mt-4 rounded-lg bg-gray-50 p-4'>
+
+                            <p className='mb-2 text-xs font-bold uppercase tracking-wide text-green-800'>
+                              Instructions
+                            </p>
+
+                            <p className='whitespace-pre-line leading-relaxed text-gray-700'>
+                              {session.instructions}
+                            </p>
+
+                          </div>
+                        )}
+
+                        {session.completedAt && (
+                          <p className='mt-3 text-xs text-gray-500'>
+                            Completed on {new Date(session.completedAt).toLocaleString()}
+                          </p>
+                        )}
+
+                      </motion.div>
+
+                    ))
+
+                  ) : (
+
+                    <div className='rounded-xl border border-green-200 bg-white p-8 text-center text-gray-500'>
+                      No generated sessions are available for this habit.
+                    </div>
+
+                  )}
+
+                </div>
+
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
     </div>
   )
