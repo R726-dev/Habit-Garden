@@ -8,7 +8,7 @@ import{AuthProvider} from'./context/AuthContext'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <BrowserRouter basename="/Habit-Garden">
+    <BrowserRouter basename="/Habit-Garden/">
     <AuthProvider>
     <HabitProvider>
        <App />
