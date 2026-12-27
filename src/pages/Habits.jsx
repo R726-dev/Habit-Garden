@@ -857,7 +857,7 @@ function Habits() {
                   {/* View Generated Sessions */}
                   <button
                     onClick={() => setSelectedHabit(habit)}
-                    className='mt-4 inline-flex items-center gap-2 rounded-lg border border-green-200 bg-white px-4 py-2 text-sm font-semibold text-green-700 shadow-sm transition-all duration-200 hover:bg-green-50 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2'
+                    className='mt-4 flex items-center gap-2 rounded-lg border border-green-200 bg-white px-4 py-2  text-sm font-semibold text-green-700 shadow-sm transition-all duration-200 hover:bg-green-50 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2'
                   >
                     <BookOpen size={17} />
                     <span>View Sessions</span>
