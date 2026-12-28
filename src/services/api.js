@@ -2,9 +2,10 @@
 import axios from 'axios'
 
 const api = axios.create({
-  baseURL: ' https://habit-garden-1.onrender.com/api'
+  baseURL: 'https://habit-garden-2lih.onrender.com/api'
 })
-// Automatically attch the logged-in user's token
+
+// Automatically attach the logged-in user's token
 api.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('token')
