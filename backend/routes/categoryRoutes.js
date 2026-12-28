@@ -7,9 +7,12 @@ const authMiddleware = require('../middleware/authMiddleware')
 // Protect all category routes
 router.use(authMiddleware)
 
-// Get categories and create defaults if missing
+// Get categories and create default categories if missing
 router.get('/', async (req, res) => {
   try {
+    console.log('GET categories request received')
+    console.log('Logged-in user ID:', req.userId)
+
     const defaultCategories = [
       'Learning',
       'Health',
@@ -34,26 +37,40 @@ router.get('/', async (req, res) => {
       }
     }))
 
-    await Category.bulkWrite(operations)
+    const bulkResult = await Category.bulkWrite(operations)
+
+    console.log(
+      'Default categories created or checked:',
+      defaultCategories
+    )
+
+    console.log('Bulk write result:', bulkResult)
 
     // Fetch all categories belonging to this user
     const categories = await Category.find({
       userId: req.userId
     }).sort({ createdAt: 1 })
 
+    console.log(
+      'Categories returned from database:',
+      categories
+    )
+
+    // Prevent cached responses
     res.set('Cache-Control', 'no-store')
-    res.status(200).json(categories)
+
+    return res.status(200).json(categories)
 
   } catch (error) {
     console.error('Get categories error:', error)
 
-    res.status(500).json({
+    return res.status(500).json({
       message: error.message
     })
   }
 })
 
-// Add category
+// Add a new category
 router.post('/', async (req, res) => {
   try {
     const { name } = req.body
@@ -66,6 +83,7 @@ router.post('/', async (req, res) => {
 
     const trimmedName = name.trim()
 
+    // Check whether category already exists
     const existingCategory = await Category.findOne({
       userId: req.userId,
       name: {
@@ -80,6 +98,7 @@ router.post('/', async (req, res) => {
       })
     }
 
+    // Create new category
     const newCategory = new Category({
       userId: req.userId,
       name: trimmedName
@@ -87,16 +106,20 @@ router.post('/', async (req, res) => {
 
     const savedCategory = await newCategory.save()
 
-    res.status(201).json(savedCategory)
+    console.log('New category created:', savedCategory)
+
+    return res.status(201).json(savedCategory)
 
   } catch (error) {
+    console.error('Add category error:', error)
+
     if (error.code === 11000) {
       return res.status(400).json({
         message: 'Category already exists'
       })
     }
 
-    res.status(500).json({
+    return res.status(500).json({
       message: error.message
     })
   }
