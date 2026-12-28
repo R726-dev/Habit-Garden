@@ -1081,7 +1081,7 @@ function Habits() {
                               Instructions
                             </p>
 
-                            <p className='whitespace-pre-line leading-relaxed text-gray-700'>
+                            <p className='whitespace-pre-line leading-relaxed text-gray-500'>
                               {session.instructions}
                             </p>
 
