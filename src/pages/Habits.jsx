@@ -1074,19 +1074,21 @@ function Habits() {
                           </p>
                         )}
 
-                        {session.instructions && (
-                          <div className='mt-4 rounded-lg bg-gray-50 p-4'>
+                        
+              {session.instructions && (
+                <div className="mt-4 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+              
+                  <p className="mb-3 text-sm font-bold uppercase tracking-wide text-teal-800">
+                    Instructions
+                  </p>
+              
+                  <p className="whitespace-pre-line text-base font-medium leading-7 text-slate-900">
+                    {session.instructions}
+                  </p>
+              
+                </div>
+              )}
 
-                            <p className='mb-2 text-xs font-bold uppercase tracking-wide text-green-800'>
-                              Instructions
-                            </p>
-
-                            <p className='whitespace-pre-line leading-relaxed text-gray-500'>
-                              {session.instructions}
-                            </p>
-
-                          </div>
-                        )}
 
                         {session.completedAt && (
                           <p className='mt-3 text-xs text-gray-500'>
