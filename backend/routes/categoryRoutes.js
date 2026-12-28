@@ -7,18 +7,46 @@ const authMiddleware = require('../middleware/authMiddleware')
 // Protect all category routes
 router.use(authMiddleware)
 
-// Get only the logged-in user's categories
+// Get categories and create defaults if missing
 router.get('/', async (req, res) => {
   try {
+    const defaultCategories = [
+      'Learning',
+      'Health',
+      'Personal',
+      'Fitness'
+    ]
+
+    // Create default categories for the logged-in user
+    const operations = defaultCategories.map(name => ({
+      updateOne: {
+        filter: {
+          userId: req.userId,
+          name: name
+        },
+        update: {
+          $setOnInsert: {
+            userId: req.userId,
+            name: name
+          }
+        },
+        upsert: true
+      }
+    }))
+
+    await Category.bulkWrite(operations)
+
+    // Fetch all categories belonging to this user
     const categories = await Category.find({
-      $or:[
-        {userId:{$exists:false}},
-      {userId: req.userId}
-      ]
+      userId: req.userId
     }).sort({ createdAt: 1 })
 
+    res.set('Cache-Control', 'no-store')
     res.status(200).json(categories)
+
   } catch (error) {
+    console.error('Get categories error:', error)
+
     res.status(500).json({
       message: error.message
     })
@@ -38,7 +66,6 @@ router.post('/', async (req, res) => {
 
     const trimmedName = name.trim()
 
-    // Check duplicate only for the logged-in user
     const existingCategory = await Category.findOne({
       userId: req.userId,
       name: {
@@ -61,6 +88,7 @@ router.post('/', async (req, res) => {
     const savedCategory = await newCategory.save()
 
     res.status(201).json(savedCategory)
+
   } catch (error) {
     if (error.code === 11000) {
       return res.status(400).json({
