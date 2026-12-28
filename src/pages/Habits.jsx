@@ -943,7 +943,7 @@ function Habits() {
       <AnimatePresence>
         {selectedHabit && (
           <motion.div
-            className='fixed inset-0 z-50 overflow-y-auto bg-gray-50'
+            className='fixed inset-0 z-50 overflow-y-auto bg-gray-100'
             initial={settings.animations ? { opacity: 0 } : false}
             animate={{ opacity: 1 }}
             exit={settings.animations ? { opacity: 0 } : {}}
