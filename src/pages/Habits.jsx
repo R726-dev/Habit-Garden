@@ -964,7 +964,7 @@ function Habits() {
                     </h2>
 
                     {selectedHabit.description && (
-                      <p className='mt-2 text-gray-600'>
+                      <p className='mt-2 text-gray-800'>
                         {selectedHabit.description}
                       </p>
                     )}
