@@ -1,16 +1,38 @@
-# React + Vite
+# Habit Garden 🌱
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Habit Garden is a full-stack habit-tracking web application designed to help users build positive habits, maintain consistency and monitor their personal growth.
 
-Currently, two official plugins are available:
+The application provides an interactive dashboard where users can manage their daily habits, track completed sessions, view statistics and monitor their achievements.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Features
 
-## React Compiler
+- **Dashboard:** View an overview of habits and progress.
+- **Habit Management:** Create, manage, search and organize habits.
+- **Session Tracking:** Track habit sessions and daily targets.
+- **Statistics:** Monitor progress and completion records.
+- **Achievements:** View achievements based on habit progress.
+- **Categories:** Organize habits into different categories.
+- **Settings:** Customize application preferences.
+- **Responsive Design:** Access the application across different screen sizes.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Technologies Used
 
-## Expanding the ESLint configuration
+**Frontend:**
+- React.js
+- Tailwind CSS
+- React Router
+- JavaScript
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+**Backend:**
+- Node.js
+- Express.js
+- MongoDB
+- Mongoose
+
+## Purpose
+
+The main goal of Habit Garden is to make habit tracking simple, organized and motivating through an interactive web experience.
+
+## Developer
+
+Developed as a full-stack development project to gain practical experience in frontend development, backend APIs, database integration and application deployment.
